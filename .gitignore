@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Model weights & checkpoints
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.onnx
+
+# Datasets & archives
+*.zip
+*.z[0-9][0-9]
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.jpg
+*.jpeg
+*.png
+!images/*.png
+!images/*.jpg
+
+# Large experiment outputs & logs
+predictions.csv
+coords.jsonl
+candidate_trace.jsonl
+*.log
+runs/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

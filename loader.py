@@ -63,7 +63,11 @@ class GenerativeImageTrainingSet(Dataset):
 
     def _load_images(self, category):
         category_path = os.path.join(self.base_path, category)
-        return [os.path.join(category_path, f) for f in os.listdir(category_path)]
+        files = sorted(os.listdir(category_path))
+        cap = getattr(self.options, 'max_samples_per_class', 0) or 0
+        if cap > 0:
+            files = files[:cap]
+        return [os.path.join(category_path, f) for f in files]
 
     def _load_rgb(self, img_path):
         try:
@@ -97,8 +101,11 @@ class GenerativeImageValidationSet(Dataset):
 
         category = "nature" if is_natural else "ai"
         self.img_dir = os.path.join(self.base_path, category)
-        self.image_paths = [os.path.join(self.img_dir, f)
-                            for f in os.listdir(self.img_dir)]
+        files = sorted(os.listdir(self.img_dir))
+        cap = getattr(options, 'max_samples_per_class', 0) or 0
+        if cap > 0:
+            files = files[:cap]
+        self.image_paths = [os.path.join(self.img_dir, f) for f in files]
 
         self.labels = torch.ones(len(self.image_paths)) if is_natural else torch.zeros(len(self.image_paths))
 
@@ -135,7 +142,7 @@ def create_validation_loader(options, dataset_name, is_natural):
         val_dataset,
         batch_size=options.val_batchsize,
         shuffle=False,
-        num_workers=4,
+        num_workers=getattr(options, 'num_workers', 4),
         pin_memory=True,
         collate_fn=collate_batch
     ), len(val_dataset)
@@ -194,7 +201,7 @@ def create_training_loader(options):
         combined_dataset,
         batch_size=options.batchsize,
         shuffle=True,
-        num_workers=4,
+        num_workers=getattr(options, 'num_workers', 4),
         pin_memory=True
     )
 

@@ -42,6 +42,21 @@ class ConfigurationManager:
                                      help='Identifier for GPU device')
         argument_parser.add_argument('--val_batchsize', type=int, default=64,
                                      help='Batch size for validation')
+        # Reproducibility, resume, and Drive-backup options (backward-compatible)
+        argument_parser.add_argument('--seed', type=int, default=42,
+                                     help='Random seed for reproducibility')
+        argument_parser.add_argument('--num_workers', type=int, default=4,
+                                     help='Number of DataLoader worker processes')
+        argument_parser.add_argument('--exp_id', type=str, default=None,
+                                     help='Experiment identifier for run_manifest.json')
+        argument_parser.add_argument('--drive_backup_dir', type=str, default=None,
+                                     help='Optional Drive directory for periodic artifact/checkpoint mirroring')
+        argument_parser.add_argument('--resume', type=str, default=None,
+                                     help='Path to last_checkpoint.pth for resuming training')
+        argument_parser.add_argument('--max_samples_per_class', type=int, default=0,
+                                     help='If >0, cap samples per class per subset (for fast smoke tests)')
+        argument_parser.add_argument('--skip_val_in_train', action='store_true', default=False,
+                                     help='Skip per-epoch validation during training (useful only for smoke tests)')
         return argument_parser
 
     def collect_arguments(self):
