@@ -49,32 +49,43 @@ def execute_training_iteration(
         network,
         optimizer,
         epoch_index,
-        storage_location
+        storage_location,
+        use_amp=False,
+        amp_dtype=torch.bfloat16,
+        scaler=None,
 ):
     """Perform training iteration"""
     network.train()
     global iteration_counter
     epoch_iterations = 0
     total_loss = 0.0
+    loss_function = compute_binary_loss()
 
     try:
         for batch_idx, (inputs, targets) in enumerate(data_provider, start=1):
-            optimizer.zero_grad()
+            optimizer.zero_grad(set_to_none=True)
 
             # Move data to GPU
-            inputs = inputs.cuda()
-            targets = targets.cuda()
+            inputs = inputs.cuda(non_blocking=True)
+            targets = targets.cuda(non_blocking=True)
 
-            # Forward pass
-            outputs = network(inputs).ravel()
-
-            # Compute loss
-            loss_function = compute_binary_loss()
-            batch_loss = loss_function(outputs, targets)
-
-            # Backward pass
-            batch_loss.backward()
-            optimizer.step()
+            # Forward pass & loss
+            if use_amp:
+                with torch.amp.autocast(device_type="cuda", dtype=amp_dtype):
+                    outputs = network(inputs).ravel()
+                    batch_loss = loss_function(outputs, targets)
+                if scaler is not None:
+                    scaler.scale(batch_loss).backward()
+                    scaler.step(optimizer)
+                    scaler.update()
+                else:
+                    batch_loss.backward()
+                    optimizer.step()
+            else:
+                outputs = network(inputs).ravel()
+                batch_loss = loss_function(outputs, targets)
+                batch_loss.backward()
+                optimizer.step()
 
             # Update counters
             iteration_counter += 1
@@ -112,7 +123,9 @@ def perform_validation(
         validation_sets,
         network,
         epoch_index,
-        storage_location
+        storage_location,
+        use_amp=False,
+        amp_dtype=torch.bfloat16,
 ):
     """Evaluate model on validation sets"""
     network.eval()
@@ -135,11 +148,15 @@ def perform_validation(
 
             # Process AI-generated images
             for inputs, targets in ai_loader:
-                inputs = inputs.cuda()
-                targets = targets.cuda()
+                inputs = inputs.cuda(non_blocking=True)
+                targets = targets.cuda(non_blocking=True)
 
-                predictions = network(inputs)
-                probabilities = torch.sigmoid(predictions).ravel()
+                if use_amp:
+                    with torch.amp.autocast(device_type="cuda", dtype=amp_dtype):
+                        predictions = network(inputs)
+                else:
+                    predictions = network(inputs)
+                probabilities = torch.sigmoid(predictions.float()).ravel()
 
                 # Count correct predictions
                 correct = (
@@ -152,11 +169,15 @@ def perform_validation(
 
             # Process natural images
             for inputs, targets in nature_loader:
-                inputs = inputs.cuda()
-                targets = targets.cuda()
+                inputs = inputs.cuda(non_blocking=True)
+                targets = targets.cuda(non_blocking=True)
 
-                predictions = network(inputs)
-                probabilities = torch.sigmoid(predictions).ravel()
+                if use_amp:
+                    with torch.amp.autocast(device_type="cuda", dtype=amp_dtype):
+                        predictions = network(inputs)
+                else:
+                    predictions = network(inputs)
+                probabilities = torch.sigmoid(predictions.float()).ravel()
 
                 correct = (
                         ((probabilities > 0.5) & (targets == 1)) |
@@ -226,6 +247,14 @@ def main_execution():
     # Initialize environment
     torch.set_num_threads(2)
     toolkit.set_random_seed(config.seed)
+    if config.cudnn_benchmark:
+        torch.backends.cudnn.benchmark = True
+        torch.backends.cudnn.deterministic = False
+    use_amp = bool(config.amp and torch.cuda.is_available())
+    amp_dtype = torch.bfloat16 if (use_amp and torch.cuda.is_bf16_supported()) else torch.float16
+    scaler = torch.amp.GradScaler("cuda") if (use_amp and amp_dtype == torch.float16) else None
+    if use_amp:
+        print(f"[AMP] Enabled mixed precision training with dtype={amp_dtype}", flush=True)
     val_config = prepare_validation_config()
 
     # Prepare data
@@ -319,14 +348,16 @@ def main_execution():
 
         # Training iteration
         avg_loss, epoch_iters = execute_training_iteration(
-            train_loader, model, optimizer, epoch, output_dir
+            train_loader, model, optimizer, epoch, output_dir,
+            use_amp=use_amp, amp_dtype=amp_dtype, scaler=scaler,
         )
 
         # Validation
         val_summary = None
         if not config.skip_val_in_train and val_loader:
             val_summary = perform_validation(
-                val_loader, model, epoch, output_dir
+                val_loader, model, epoch, output_dir,
+                use_amp=use_amp, amp_dtype=amp_dtype,
             )
         else:
             best_performing_epoch = epoch

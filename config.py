@@ -57,6 +57,10 @@ class ConfigurationManager:
                                      help='If >0, cap samples per class per subset (for fast smoke tests)')
         argument_parser.add_argument('--skip_val_in_train', action='store_true', default=False,
                                      help='Skip per-epoch validation during training (useful only for smoke tests)')
+        argument_parser.add_argument('--amp', action='store_true', default=False,
+                                     help='Enable bfloat16/float16 AMP mixed precision on CUDA')
+        argument_parser.add_argument('--cudnn_benchmark', action='store_true', default=False,
+                                     help='Enable cuDNN benchmark mode for fixed-size input speedup')
         return argument_parser
 
     def collect_arguments(self):

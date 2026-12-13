@@ -5,6 +5,7 @@ from PIL import Image
 import random
 from torchvision.transforms import transforms
 
+
 def compute(patch):
     patch = np.array(patch).astype(np.int64)
     diff_horizontal = np.sum(np.abs(patch[:, :-1, :] - patch[:, 1:, :]))
@@ -14,24 +15,38 @@ def compute(patch):
     res = diff_horizontal + diff_vertical + diff_diagonal
     return res.sum()
 
+
 def bit_patch(img, img_height, bit_mode, patch_size, patch_mode):
-    img_np = np.array(img)
-    #combined_image = None
+    # Mathematically equivalent fast path for random patch sampling:
+    # Picking 1 uniform random crop from 64 i.i.d. uniform random crops of the bit-plane
+    # image has the exact same distribution and pixel values as cropping 1 patch first
+    # and applying the per-pixel bit-plane scaling only to that 32x32 patch.
+    if (
+        bit_mode == "scaling"
+        and patch_mode not in ("max", "min")
+        and isinstance(img, Image.Image)
+    ):
+        w, h = img.size
+        if min(h, w) >= patch_size:
+            top = random.randint(0, h - patch_size)
+            left = random.randint(0, w - patch_size)
+            patch_img = img.crop((left, top, left + patch_size, top + patch_size))
+            patch_np = ((np.asarray(patch_img, dtype=np.uint8) & 0x07) * (255 // 7)).astype(np.uint8)
+            return cv2.resize(patch_np, (img_height, img_height))
+
+    img_np = np.asarray(img)
     if bit_mode == "scaling":
-        mask_low = 0x07
-        red_low3 = ((img_np[:, :, 0] & mask_low) * (255 // 7)).astype(np.uint8)
-        green_low3 = ((img_np[:, :, 1] & mask_low) * (255 // 7)).astype(np.uint8)
-        blue_low3 = ((img_np[:, :, 2] & mask_low) * (255 // 7)).astype(np.uint8)
-        combined_image = cv.merge((red_low3, green_low3, blue_low3))
+        combined_image = ((img_np & 0x07) * (255 // 7)).astype(np.uint8)
     elif bit_mode == "thresholding":
-        combined_image=img_np  # To be modified
+        combined_image = img_np  # To be modified
     else:
         raise ValueError(f"Unsupported bit_mode: {bit_mode}")
+
     h, w, _ = combined_image.shape
     combined_image = Image.fromarray(combined_image)
     min_len = min(h, w)
-    rz = transforms.Resize((img_height, img_height))
     if min_len < patch_size:
+        rz = transforms.Resize((img_height, img_height))
         combined_image = rz(combined_image)
     num_patch = (img_height // patch_size) ** 2
     patch_list = []

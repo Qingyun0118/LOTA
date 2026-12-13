@@ -138,12 +138,14 @@ def create_validation_loader(options, dataset_name, is_natural):
         labels = torch.tensor([item[1] for item in batch])
         return inputs, labels
 
+    nw = getattr(options, 'num_workers', 4)
     return DataLoader(
         val_dataset,
         batch_size=options.val_batchsize,
         shuffle=False,
-        num_workers=getattr(options, 'num_workers', 4),
+        num_workers=nw,
         pin_memory=True,
+        persistent_workers=(nw > 0),
         collate_fn=collate_batch
     ), len(val_dataset)
 
@@ -197,12 +199,14 @@ def create_training_loader(options):
 
     combined_dataset = torch.utils.data.ConcatDataset(datasets)
 
+    nw = getattr(options, 'num_workers', 4)
     return DataLoader(
         combined_dataset,
         batch_size=options.batchsize,
         shuffle=True,
-        num_workers=getattr(options, 'num_workers', 4),
-        pin_memory=True
+        num_workers=nw,
+        pin_memory=True,
+        persistent_workers=(nw > 0),
     )
 
 def get_loader(opt):
