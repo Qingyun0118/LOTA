@@ -66,7 +66,7 @@ def extract_bit_plane_image(
         return ((arr & np.uint8(0x07)) * np.uint8(255 // 7)).astype(np.uint8)
     if bit_plane_mode == "mid3":
         return (((arr >> np.uint8(3)) & np.uint8(0x07)) * np.uint8(255 // 7)).astype(np.uint8)
-    if bit_plane_mode == "dual6":
+    if bit_plane_mode in ("dual6", "dual6_gate"):
         low3 = ((arr & np.uint8(0x07)) * np.uint8(255 // 7)).astype(np.uint8)
         mid3 = (((arr >> np.uint8(3)) & np.uint8(0x07)) * np.uint8(255 // 7)).astype(np.uint8)
         return np.concatenate([low3, mid3], axis=-1)

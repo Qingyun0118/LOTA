@@ -90,7 +90,7 @@ def _ste_bit_plane_tensor(
         feat = mid3_ste
         up = F.interpolate(feat, size=(IMAGE_HEIGHT, IMAGE_HEIGHT), mode="bilinear", align_corners=False)
         return (up - mean_t) / std_t
-    if bit_plane_mode == "dual6":
+    if bit_plane_mode in ("dual6", "dual6_gate"):
         up_low = (F.interpolate(low3_ste, size=(IMAGE_HEIGHT, IMAGE_HEIGHT), mode="bilinear", align_corners=False) - mean_t) / std_t
         up_mid = (F.interpolate(mid3_ste, size=(IMAGE_HEIGHT, IMAGE_HEIGHT), mode="bilinear", align_corners=False) - mean_t) / std_t
         return torch.cat([up_low, up_mid], dim=1)
@@ -209,7 +209,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Tier-3 BPDA-FGSM & BPDA-PGD White-Box Evaluation")
     parser.add_argument("--image-root", type=Path, default=Path("/content/data/GenImage"))
     parser.add_argument("--weights", type=Path, required=True)
-    parser.add_argument("--bit-plane-mode", choices=("low3", "mid3", "dual6"), default="low3")
+    parser.add_argument("--bit-plane-mode", choices=("low3", "mid3", "dual6", "dual6_gate"), default="low3")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--exp-id", type=str, default=None)
     parser.add_argument("--drive-backup-dir", type=str, default=None)

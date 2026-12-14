@@ -267,7 +267,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Evaluate LOTA corruption & bit-plane attack robustness")
     parser.add_argument("--image-root", type=Path, default=Path("/content/data/GenImage"))
     parser.add_argument("--weights", type=Path, required=True)
-    parser.add_argument("--bit-plane-mode", choices=("low3", "mid3", "dual6"), default="low3")
+    parser.add_argument("--bit-plane-mode", choices=("low3", "mid3", "dual6", "dual6_gate"), default="low3")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--exp-id", type=str, default=None)
     parser.add_argument("--drive-backup-dir", type=str, default=None)
