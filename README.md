@@ -121,8 +121,8 @@ The original LOTA authors publish pretrained weights on Baidu Netdisk and Google
 ### 4.2 Environment & Dataset Links
 
 #### Requirements
-- Python `>= 3.10`, PyTorch `>= 2.1` (CUDA GPU recommended; tested on NVIDIA L4 24GB with `bf16` AMP)
-- Dependencies: `torch`, `torchvision`, `numpy`, `pillow`, `opencv-python`
+- Python `>= 3.10`, PyTorch `>= 2.1` (required for `torch.amp.autocast(device_type="cuda")` `--amp` support; tested on NVIDIA L4 24GB with `bf16` AMP). Note that upstream `requirements.txt` pins legacy `torch==1.12.1` from the original LOTA release—for our robustness suite and `--amp` scripts, install PyTorch `>= 2.1` matching your CUDA toolkit along with `torchvision`, `numpy`, `pillow`, and `opencv-python`.
+- *Offline weight-loading note*: Upstream `model.py` (`OfficialLOTAModel`) initializes `resnet50(pretrained=True)` before loading a local checkpoint, so on first run PyTorch caches `resnet50-19c8e357.pth` in `~/.cache/torch/hub/checkpoints/` (or pre-populate that cache for fully air-gapped environments).
 
 #### GenImage Dataset Links (External — Not Hosted in Repo)
 We train strictly on `Stable_Diffusion_v1.5` (`319,274` images) and evaluate across all 8 generators (`100,000` test images total; `8,000` stratified for Tier-1/2 and `1,600` stratified for Tier-3 white-box BPDA):
@@ -156,15 +156,15 @@ python3 scripts/prepare_genimage_links.py \
 ## 5. Reproduction & Usage Commands
 
 ### 5.1 Official LOTA Baseline Training & Full 100k Evaluation
-*(Note: `config.py` uses `--choices`, not `--choice`.)*
+*(Note: `config.py` uses `--choices`, `--epoch`, `--batchsize`, and `--save_path`.)*
 ```bash
-# Train vanilla LOTA (low3) from scratch on SD1.5 (30 epochs, bf16 AMP)
+# Retrain vanilla LOTA (low3, ImageNet-pretrained ResNet-50 backbone) on SD1.5 (30 epochs, bf16 AMP)
 python3 train.py \
   --choices 0 0 0 0 1 0 0 0 \
   --image_root /content/data/GenImage \
   --save_path runs/repro_sdv5_official \
   --bit_mode scaling --patch_size 32 --patch_mode random \
-  --epochs 30 --batch_size 64 --lr 1e-4 --amp --cudnn_benchmark --gpu_id 0
+  --epoch 30 --batchsize 64 --lr 1e-4 --amp --cudnn_benchmark --gpu_id 0
 
 # Evaluate across all 8 GenImage subsets (100,000 images)
 python3 test.py \
@@ -172,7 +172,7 @@ python3 test.py \
   --load runs/repro_sdv5_official/Network_best.pth \
   --image_root /content/data/GenImage \
   --bit_mode scaling --patch_size 32 --patch_mode max \
-  --output_dir runs/eval_official_100k --gpu_id 0
+  --save_path runs/eval_official_100k --gpu_id 0
 ```
 
 ### 5.2 Defense Training (`LOTA-AugFT`, `LOTA-DualPlane`, `LOTA-Gate`)
