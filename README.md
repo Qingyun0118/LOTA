@@ -82,13 +82,56 @@ LOTA/
 
 ---
 
-## 4. Environment & Dataset Setup
+## 4. Weights, Experiment Results & Dataset Links
 
-### Requirements
+### 4.1 Trained Weights & Audited Results ([GitHub Release `v1.0`](https://github.com/Qingyun0118/LOTA/releases/tag/v1.0))
+All trained checkpoints and audited experimental artifacts (`EXPERIMENTS.md`, `summary.csv`, `metrics.json`, `run_manifest.json`) are hosted as permanent release assets on this repository:
+
+- **Full Bundle (`Result_v1.0.tar.gz`, 422 MB)** — includes `Result/model/*.pth` (all 4 trained weights) and all experiment logs/CSVs/JSONs:
+  - Direct link: [`Result_v1.0.tar.gz`](https://github.com/Qingyun0118/LOTA/releases/download/v1.0/Result_v1.0.tar.gz) (`SHA-256: ed5c2de36faa1bee17061e28e0718845c0a89c4c1d80ac144c8c94e75d6f3d10`)
+- **Metrics-Only Bundle (`Result_metrics_only_v1.0.tar.gz`, 710 KB)** — lightweight ledger, CSV/JSON summaries, and manifests (without `.pth`):
+  - Direct link: [`Result_metrics_only_v1.0.tar.gz`](https://github.com/Qingyun0118/LOTA/releases/download/v1.0/Result_metrics_only_v1.0.tar.gz) (`SHA-256: ac06d7cccd0e3bcc99501d8dbbfec52bf4015c8caa9f4934342c283224224463`)
+
+```bash
+# Quick download and extract Result/ (including Result/model/*.pth)
+wget https://github.com/Qingyun0118/LOTA/releases/download/v1.0/Result_v1.0.tar.gz
+tar -xzf Result_v1.0.tar.gz
+```
+
+#### Trained Checkpoints in `Result/model/`
+
+| Filename | Bit-Plane Mode | Size | SHA-256 (prefix) | Description |
+|---|---|---:|---|---|
+| `repro_sdv5_scaling_patch32_best.pth` | `low3` (3-ch) | 90 MB | `92418a43...` | Full from-scratch official LOTA reproduction trained 30 epochs on GenImage SD1.5 |
+| `def_augft_sdv5_best.pth` | `low3` (3-ch) | 90 MB | `6a7b5114...` | `LOTA-AugFT` ablation defense (corruption + LSB-1..2 fine-tuning, 4 epochs on SD1.5) |
+| `def_dualplane_sdv5_best.pth` | `dual6` (6-ch) | 91 MB | `103dfc2e...` | **`LOTA-DualPlane`** (`low3 + mid3` 6-ch defense, 4 epochs on SD1.5; best 18-attack mean `67.18%`) |
+| `def_gate_sdv5_best.pth` | `dual6_gate` | 184 MB | `0a3867e9...` | **`LOTA-Gate`** (Bit-Integrity Gated Dual-Expert MoE; best on LSB-3 `71.71% / 63.38%`, Noise $\sigma=8$, and non-adaptive BPDA) |
+
+*(Full checksums are also saved in `Result/model/SHA256SUMS.txt`.)*
+
+#### Official Upstream Pretrained Weights (LOTA ICCV 2025)
+The original LOTA authors publish pretrained weights on Baidu Netdisk and Google Drive:
+- **Baidu Netdisk**: [Stable_Diffusion_v1.4](https://pan.baidu.com/s/1H0IceEHzpB_ADh5J487bkA?pwd=imjw) (code: `imjw`) | [Stable_Diffusion_v1.5](https://pan.baidu.com/s/1h9qN-tWjZrXT1wQsHhZBpw?pwd=a942) (code: `a942`)
+- **Google Drive**: [Stable_Diffusion_v1.4](https://drive.google.com/file/d/1KLKkdRhQxZGClAxo4yK8D90FXPVYw02y/view?usp=drive_link) | [Stable_Diffusion_v1.5](https://drive.google.com/file/d/1ZY6pKYkLSWDKXoiCnPtgeFD5xs4VS5F0/view?usp=drive_link)
+
+*(Note: Upstream Google Drive links are frequently rate-limited for automated CLI tools such as `gdown`; our full from-scratch SD1.5 reproduction `repro_sdv5_scaling_patch32_best.pth` is directly bundled in `Result_v1.0.tar.gz` for turnkey reproduction.)*
+
+---
+
+### 4.2 Environment & Dataset Links
+
+#### Requirements
 - Python `>= 3.10`, PyTorch `>= 2.1` (CUDA GPU recommended; tested on NVIDIA L4 24GB with `bf16` AMP)
 - Dependencies: `torch`, `torchvision`, `numpy`, `pillow`, `opencv-python`
 
-### GenImage Directory Layout
+#### GenImage Dataset Links (External — Not Hosted in Repo)
+We train strictly on `Stable_Diffusion_v1.5` (`319,274` images) and evaluate across all 8 generators (`100,000` test images total; `8,000` stratified for Tier-1/2 and `1,600` stratified for Tier-3 white-box BPDA):
+- **Official GenImage Repository**: [https://github.com/GenImage-Dataset/GenImage](https://github.com/GenImage-Dataset/GenImage)
+- **HuggingFace Mirror (used in our experiments, pinned revision `71c983e6`)**: [https://huggingface.co/datasets/jzousz/GenImage](https://huggingface.co/datasets/jzousz/GenImage)
+  - Test set (`genimage_test.zip`, `25.41 GB`, 8 generators, `100,000` images)
+  - SD1.5 training set (`stable_diffusion_v_1_5/`, 31 split zip shards, `98.52 GB`, `319,274` images)
+
+#### Expected GenImage Directory Layout
 All scripts expect the canonical 8-subset GenImage layout under `<GENIMAGE_ROOT>`:
 ```text
 <GENIMAGE_ROOT>/
