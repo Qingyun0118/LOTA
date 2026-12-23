@@ -80,7 +80,9 @@ ATTACK_SPECS: Dict[str, Dict] = {
     # Clean baseline
     "clean": {"tier": "clean", "desc": "Unperturbed original image"},
     # Tier 1: Common black-box corruptions / post-processing
+    "jpeg_q100": {"tier": "corruption", "desc": "JPEG recompression Q=100"},
     "jpeg_q95": {"tier": "corruption", "desc": "JPEG recompression Q=95"},
+    "jpeg_q90": {"tier": "corruption", "desc": "JPEG recompression Q=90"},
     "jpeg_q85": {"tier": "corruption", "desc": "JPEG recompression Q=85"},
     "jpeg_q75": {"tier": "corruption", "desc": "JPEG recompression Q=75"},
     "jpeg_q50": {"tier": "corruption", "desc": "JPEG recompression Q=50"},
@@ -92,6 +94,8 @@ ATTACK_SPECS: Dict[str, Dict] = {
     "gauss_noise_8": {"tier": "corruption", "desc": "Additive Gaussian noise sigma=8/255"},
     "gauss_blur_05": {"tier": "corruption", "desc": "Gaussian blur radius=0.5"},
     "gauss_blur_10": {"tier": "corruption", "desc": "Gaussian blur radius=1.0"},
+    "gauss_blur_20": {"tier": "corruption", "desc": "Gaussian blur radius=2.0"},
+    "gauss_blur_30": {"tier": "corruption", "desc": "Gaussian blur radius=3.0"},
     # Tier 2: Bit-plane structural evasion attacks (imperceptible gray-box)
     "lsb_zero_1": {"tier": "bitplane", "desc": "Zero lowest 1 bit-plane (bit 0)"},
     "lsb_zero_2": {"tier": "bitplane", "desc": "Zero lowest 2 bit-planes (bits 0..1)"},
@@ -101,7 +105,22 @@ ATTACK_SPECS: Dict[str, Dict] = {
     "lsb_rand_3": {"tier": "bitplane", "desc": "Randomize lowest 3 bit-planes (bits 0..2)"},
 }
 
-DEFAULT_BENCHMARK_ATTACKS: List[str] = list(ATTACK_SPECS.keys())
+# Preserve original 19-condition default benchmark order for backward compatibility
+DEFAULT_BENCHMARK_ATTACKS: List[str] = [
+    k for k in ATTACK_SPECS.keys() if k not in ("jpeg_q100", "jpeg_q90", "gauss_blur_20", "gauss_blur_30")
+]
+
+# LOTA (ICCV 2025) Figure 6 degradation grid: blur sigma=0,1,2,3 and JPEG Q=100,95,90,85
+FIG6_ATTACKS: List[str] = [
+    "clean",
+    "gauss_blur_10",
+    "gauss_blur_20",
+    "gauss_blur_30",
+    "jpeg_q100",
+    "jpeg_q95",
+    "jpeg_q90",
+    "jpeg_q85",
+]
 
 
 def apply_attack(
@@ -129,10 +148,9 @@ def apply_attack(
         sigma = float(attack_name.split("gauss_noise_")[1])
         rng = _derive_rng(seed, image_path, attack_name)
         out = _gaussian_noise(img, sigma, rng)
-    elif attack_name == "gauss_blur_05":
-        out = _gaussian_blur(img, 0.5)
-    elif attack_name == "gauss_blur_10":
-        out = _gaussian_blur(img, 1.0)
+    elif attack_name.startswith("gauss_blur_"):
+        radius = int(attack_name.split("gauss_blur_")[1]) / 10.0
+        out = _gaussian_blur(img, radius)
     elif attack_name.startswith("lsb_zero_"):
         b = int(attack_name.split("lsb_zero_")[1])
         out = _lsb_zero(img, b)
