@@ -189,7 +189,7 @@ def main() -> int:
     parser.add_argument("--resume", type=Path, default=None)
     args = parser.parse_args()
 
-    toolkit.fix_seed(args.seed)
+    toolkit.set_random_seed(args.seed)
     torch.backends.cudnn.benchmark = True
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_amp = bool(args.amp and device.type == "cuda")
